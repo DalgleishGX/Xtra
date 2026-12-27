@@ -13,8 +13,7 @@ import Foundation
 //   1. Daily numbers are kept per account as `XtraDailyAnalytics` (up to 366 days).
 //   2. Follower history is rebuilt by walking backwards from a known count:
 //        followers(day before) = followers(day) - (new follows - unfollows)(day)
-//      X's export usually ends yesterday, since the local day is still in progress. A file
-//      that includes today is walked from the live follower count. A file that ends yesterday
+//      A file that includes today is walked from the live follower count. An older file
 //      is walked from a follower reading Xtra already has. A row dated after today (X can
 //      already be on the next calendar day in the evening) is ignored. Days with a real
 //      reading are never overwritten.
@@ -76,7 +75,6 @@ enum XtraAnalyticsImportError: LocalizedError {
     case tooManyDays
     case duplicateDays
     case gap(Date, Date)
-    case doesNotIncludeToday
     case noFollowerCount
     case followerCountNotCurrent
     case impossibleFollowers(Date)
@@ -100,8 +98,6 @@ enum XtraAnalyticsImportError: LocalizedError {
             return "The export contains the same date more than once."
         case .gap(let from, let to):
             return "The export has a gap between \(Self.format(from)) and \(Self.format(to))."
-        case .doesNotIncludeToday:
-            return "This export ends before yesterday. Download a new one from X and try again."
         case .noFollowerCount:
             return "Xtra doesn't have a follower count for this account yet. Refresh it and try again."
         case .followerCountNotCurrent:
@@ -171,7 +167,7 @@ enum XtraAnalyticsCSV {
         // That row is not a finished day here, so it is left out.
         let todayStart = calendar.startOfDay(for: today)
         raws.removeAll { $0.day > todayStart }
-        guard let lastDay = raws.map(\.day).max() else { throw XtraAnalyticsImportError.doesNotIncludeToday }
+        guard let lastDay = raws.map(\.day).max() else { throw XtraAnalyticsImportError.noRows }
 
         func requiredNumber(_ raw: Raw, _ index: Int, _ name: String) throws -> Int {
             guard let value = number(raw.row[index]) else {
@@ -225,14 +221,7 @@ enum XtraAnalyticsCSV {
         days.sort { $0.day < $1.day }
         guard days.count <= maxDays else { throw XtraAnalyticsImportError.tooManyDays }
         guard Set(days.map(\.day)).count == days.count else { throw XtraAnalyticsImportError.duplicateDays }
-        // Yesterday is current enough, because X leaves the local day out until it is over.
-        guard let newest = days.last else { throw XtraAnalyticsImportError.noRows }
-        let includesToday = calendar.isDate(newest.day, inSameDayAs: todayStart)
-        let includesYesterday = calendar.date(byAdding: .day, value: -1, to: todayStart)
-            .map { calendar.isDate(newest.day, inSameDayAs: $0) } ?? false
-        guard includesToday || includesYesterday else {
-            throw XtraAnalyticsImportError.doesNotIncludeToday
-        }
+        guard days.last != nil else { throw XtraAnalyticsImportError.noRows }
         for (older, newer) in zip(days, days.dropFirst()) {
             let expected = calendar.date(byAdding: .day, value: 1, to: older.day)
             if expected != newer.day { throw XtraAnalyticsImportError.gap(older.day, newer.day) }

@@ -938,7 +938,8 @@ struct ReviewRecentPostsButton: View {
     
     /// True once there are posts to review.
     static func isAvailable(viewModel: XtraDashboardViewModel) -> Bool {
-        !TweetReviewEvidence.libraryPosts(from: viewModel.postsForTweetReview()).isEmpty
+        viewModel.postReviewsEnabled
+            && !TweetReviewEvidence.libraryPosts(from: viewModel.postsForTweetReview()).isEmpty
     }
     
     var body: some View {
@@ -1007,7 +1008,7 @@ struct PostsCarouselCard: View {
     
     /// Hidden while a tile is being drawn for export, so the saved image stays the post itself.
     private func reviewAction(for post: RealPostMetric?) -> (() -> Void)? {
-        guard !isExporting, let post, !post.countsAsReply else { return nil }
+        guard viewModel.postReviewsEnabled, !isExporting, let post, !post.countsAsReply else { return nil }
         return { reviewPost = post }
     }
     

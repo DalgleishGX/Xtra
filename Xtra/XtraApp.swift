@@ -291,6 +291,10 @@ struct ContentView: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         
+        if !isEditingLayout {
+            DashboardRangeSliderCard(viewModel: viewModel)
+        }
+        
         DashboardGrid(
             columns: columns,
             layout: layoutStore.layout(columns: columns),

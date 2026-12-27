@@ -10,6 +10,11 @@
     <false/>
     <key>NSPhotoLibraryAddUsageDescription</key>
     <string>Xtra saves the tiles you export to your photo library.</string>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+    </dict>
     <key>UIBackgroundModes</key>
     <array>
         <string>fetch</string>

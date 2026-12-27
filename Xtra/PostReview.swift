@@ -331,9 +331,9 @@ enum TweetReviewError: Error, Equatable {
     var message: String {
         switch self {
         case .missingKey:
-            "Add a Gemini or OpenAI API key in Settings, under AI Features."
+            "Add an OpenAI API key or sign in with ChatGPT in Settings, under AI Features."
         case .authentication:
-            "The provider rejected the API key. Check it in Settings, then try again."
+            "OpenAI rejected the saved sign-in. Check AI Features in Settings, then try again."
         case .quota:
             "The provider's usage or rate limit was reached. Try again later."
         case .network:
@@ -459,7 +459,7 @@ struct TweetReviewView: View {
         viewModel.postsForTweetReview().first { $0.id == post.id } ?? post
     }
     
-    private var providerReady: Bool { PostReviewSecrets.hasKey }
+    private var providerReady: Bool { viewModel.postReviewsEnabled && PostReviewSecrets.isConfigured }
     
     private var statsAreNewer: Bool {
         guard let copy else { return false }
@@ -652,7 +652,7 @@ struct TweetReviewView: View {
     
     private var providerCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(error?.message ?? "Choose a provider in Settings, under AI Features. The recorded stats are still shown below.")
+            Text(error?.message ?? "Add an OpenAI API key or sign in with ChatGPT in Settings, under AI Features. The recorded stats are still shown below.")
                 .font(.subheadline)
             NavigationLink {
                 AIFeaturesSettingsView(viewModel: viewModel)

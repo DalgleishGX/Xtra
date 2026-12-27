@@ -880,8 +880,14 @@ enum XtraTheme: String, CaseIterable, Identifiable {
 
 struct AIFeaturesSettingsView: View {
     var viewModel: XtraDashboardViewModel
-    @State private var provider = PostReviewSecrets.provider
-    @State private var keySaved = PostReviewSecrets.hasKey
+    @State private var reviewsOn = true
+    @State private var connection = PostReviewSecrets.connection
+    @State private var keySaved = PostReviewSecrets.hasAPIKey
+    @State private var chatGPTSignedIn = ChatGPTAuth.isSignedIn
+    @State private var chatGPTEmail = ChatGPTAuth.signedInEmail
+    @State private var signInURL: URL?
+    @State private var signingIn = false
+    @State private var signInError: String?
     
     var body: some View {
         Form {
@@ -898,44 +904,152 @@ struct AIFeaturesSettingsView: View {
             }
             
             Section {
-                Picker("Provider", selection: $provider) {
-                    ForEach(PostReviewProvider.allCases) { item in
-                        Text(item.title).tag(item)
+                Toggle(isOn: Binding(
+                    get: { reviewsOn },
+                    set: { enabled in
+                        reviewsOn = enabled
+                        viewModel.setPostReviewsEnabled(enabled)
                     }
+                )) {
+                    SettingsRowLabel(title: "Post Reviews", symbol: "text.magnifyingglass", color: Color.indigo)
                 }
-                .pickerStyle(.inline)
-                .labelsHidden()
-                
-                NavigationLink {
-                    PostReviewAPIKeyView(providerName: provider.title)
-                } label: {
-                    HStack {
-                        Text("API Key")
-                        Spacer()
-                        Text(keySaved ? "Saved" : "Not Set")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            } header: {
-                Text("AI Provider")
             } footer: {
-                Text(providerFooter)
+                Text("When this is on, Xtra can write a review of a published post.")
+            }
+            
+            if reviewsOn {
+                Section {
+                    Picker("Connection", selection: $connection) {
+                        ForEach(PostReviewConnection.allCases) { item in
+                            Text(item.title).tag(item)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                    
+                    if connection == .apiKey {
+                        NavigationLink {
+                            PostReviewAPIKeyView()
+                        } label: {
+                            HStack {
+                                Text("API Key")
+                                Spacer()
+                                Text(keySaved ? "Saved" : "Not Set")
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    } else if chatGPTSignedIn {
+                        HStack {
+                            Text("ChatGPT")
+                            Spacer()
+                            Text(chatGPTEmail ?? "Signed In")
+                                .foregroundStyle(.secondary)
+                        }
+                        Button("Sign Out", role: .destructive) {
+                            Task {
+                                await ChatGPTAuth.signOut()
+                                refreshChatGPT()
+                            }
+                        }
+                    } else {
+                        Button {
+                            startChatGPTSignIn()
+                        } label: {
+                            HStack {
+                                Text(signingIn ? "Signing In…" : "Sign in with ChatGPT")
+                                Spacer()
+                                if signingIn { ProgressView() }
+                            }
+                        }
+                        .disabled(signingIn)
+                    }
+                } header: {
+                    Text("OpenAI")
+                } footer: {
+                    Text(connectionFooter)
+                }
             }
         }
         .navigationTitle("AI Features")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { keySaved = PostReviewSecrets.hasKey }
-        .onChange(of: provider) { _, value in
-            PostReviewSecrets.provider = value
+        .onAppear {
+            reviewsOn = viewModel.postReviewsEnabled
+            connection = PostReviewSecrets.connection
+            keySaved = PostReviewSecrets.hasAPIKey
+            refreshChatGPT()
+        }
+        .onChange(of: connection) { _, value in
+            PostReviewSecrets.connection = value
+        }
+        .sheet(isPresented: signInPresented) {
+            signInSheet
+        }
+        .alert("Couldn't Sign In", isPresented: Binding(
+            get: { signInError != nil },
+            set: { if !$0 { signInError = nil } }
+        )) {
+            Button("OK", role: .cancel) { signInError = nil }
+        } message: {
+            Text(signInError ?? "")
         }
     }
     
-    private var providerFooter: String {
-        switch provider {
-        case .gemini:
-            "Post reviews require Gemini. The API key stays in the Keychain on this device."
-        case .openAI:
-            "Post reviews require OpenAI. The API key stays in the Keychain on this device."
+    private var connectionFooter: String {
+        switch connection {
+        case .apiKey:
+            "Reviews use your OpenAI API key. The key stays in the Keychain on this device."
+        case .chatGPT:
+            "Reviews use your ChatGPT subscription. Sign-in stays in the Keychain on this device."
+        }
+    }
+    
+    private func refreshChatGPT() {
+        chatGPTSignedIn = ChatGPTAuth.isSignedIn
+        chatGPTEmail = ChatGPTAuth.signedInEmail
+    }
+    
+    private var signInPresented: Binding<Bool> {
+        Binding(
+            get: { signInURL != nil },
+            set: { presented in
+                if !presented {
+                    ChatGPTAuth.finishBrowser(.failure(ChatGPTAuthError.cancelled))
+                    signInURL = nil
+                }
+            }
+        )
+    }
+    
+    @ViewBuilder
+    private var signInSheet: some View {
+        if let url = signInURL {
+            ChatGPTSignInBrowser(url: url) {
+                signInURL = nil
+            }
+        }
+    }
+    
+    private func startChatGPTSignIn() {
+        guard !signingIn else { return }
+        signingIn = true
+        Task {
+            do {
+                try await ChatGPTAuth.signIn(
+                    present: { signInURL = $0 },
+                    dismiss: { signInURL = nil }
+                )
+                refreshChatGPT()
+            } catch let error as ChatGPTAuthError {
+                if case .cancelled = error {
+                    // Closing the browser is not an error worth interrupting for.
+                } else {
+                    signInError = error.message
+                }
+            } catch {
+                signInError = error.localizedDescription
+            }
+            signingIn = false
+            signInURL = nil
         }
     }
 }
@@ -1096,12 +1210,34 @@ struct NotificationsSettingsView: View {
     }
 }
 
-// MARK: - Dashboard range (Charge Limit style)
+// MARK: - Dashboard range
+
+/// Native segmented control: labels on a track, with the system white highlight on the selected item.
+struct DashboardRangeControl: View {
+    let options: [XtraAnalyticsRange]
+    let selection: XtraAnalyticsRange
+    let title: (XtraAnalyticsRange) -> String
+    let onSelect: (XtraAnalyticsRange) -> Void
+    
+    var body: some View {
+        Picker("Dashboard Range", selection: Binding(
+            get: { selection },
+            set: { onSelect($0) }
+        )) {
+            ForEach(options) { range in
+                Text(title(range)).tag(range)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.large)
+    }
+}
 
 /// Dashboard Range as the system `Slider` with stepped ticks (iOS 26), the same control Settings → Battery →
 /// Charging → Charge Limit uses. The system draws the track, thumb, tick dots and labels. Nothing is applied
 /// until the finger lifts, so a blocked stop can show its alert and snap back.
-private struct DashboardRangeControl: View {
+private struct SettingsDashboardRangeControl: View {
     let options: [XtraAnalyticsRange]
     let index: Int
     @Binding var draft: Double?
@@ -1179,6 +1315,36 @@ private struct DashboardRangeControl: View {
     }
 }
 
+/// Home screen range control. Hidden unless it is switched on in Data and the selected account has a month of data.
+struct DashboardRangeSliderCard: View {
+    var viewModel: XtraDashboardViewModel
+    
+    private func shortTitle(_ range: XtraAnalyticsRange) -> String {
+        switch range {
+        case .week: return "7 Days"
+        case .month: return "30 Days"
+        case .quarter: return "90 Days"
+        case .year: return "1 Year"
+        }
+    }
+    
+    private func selectRange(_ range: XtraAnalyticsRange) {
+        guard range != viewModel.tileRange else { return }
+        viewModel.setDashboardRange(range)
+    }
+    
+    var body: some View {
+        if viewModel.showsDashboardRangeSlider {
+            DashboardRangeControl(
+                options: viewModel.selectedAccountAvailableRanges,
+                selection: viewModel.tileRange,
+                title: shortTitle,
+                onSelect: selectRange
+            )
+        }
+    }
+}
+
 // MARK: - Data Settings
 
 struct DataSettingsView: View {
@@ -1252,13 +1418,18 @@ struct DataSettingsView: View {
             }
             
             Section {
-                DashboardRangeControl(
+                SettingsDashboardRangeControl(
                     options: rangeOptions,
                     index: rangeIndex,
                     draft: $rangeDraft,
                     title: shortTitle,
                     onCommit: commitRange
                 )
+                
+                Toggle("Dashboard Range on Home", isOn: Binding(
+                    get: { viewModel.homeDashboardRangeEnabled },
+                    set: { viewModel.setHomeDashboardRangeEnabled($0) }
+                ))
             } header: {
                 Text("Dashboard Range")
             }
@@ -1542,7 +1713,7 @@ struct AboutSheet: View {
                 }
                 
                 Section("Support") {
-                    Link(destination: URL(string: "https://xtra.dalgleishgx.com/privacy")!) {
+                    Link(destination: URL(string: "https://xtra.jcdalgleish.com/privacy")!) {
                         HStack {
                             Text("Privacy Policy")
                             Spacer()

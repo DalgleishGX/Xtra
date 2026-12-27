@@ -121,6 +121,10 @@ struct XtraPersistentStore: Codable {
     var pooledMetrics: [String: [PooledMetricDay]]? = nil
     /// Whether Apple Intelligence writes the Insights card. Treated as on when unset.
     var insightsUseAI: Bool? = nil
+    /// Whether Post Reviews are available. Treated as on when unset.
+    var postReviewsEnabled: Bool? = nil
+    /// Whether the home screen shows the Dashboard Range control. Treated as off when unset.
+    var homeDashboardRangeEnabled: Bool? = nil
     /// Daily "you haven't posted yet" reminder for the Main Account.
     var streakReminderEnabled: Bool? = nil
     /// Reminder time as minutes after midnight. Treated as 7:00 PM when unset.

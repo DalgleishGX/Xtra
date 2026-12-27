@@ -78,7 +78,7 @@ Use your own development team, unique app and nested extension bundle IDs, and a
 
 ## Privacy and services
 
-AI provider keys are entered in Settings and stored in Keychain. Shared History contacts a live service with usernames. Review these settings before enabling optional services in your own build.
+Post reviews can use an OpenAI API key or a ChatGPT subscription sign-in. Those credentials stay in Keychain. Shared History contacts a live service with usernames. Review these settings before enabling optional services in your own build.
 
 ## Contributing
 

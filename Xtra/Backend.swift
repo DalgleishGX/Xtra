@@ -65,6 +65,7 @@ final class XtraDashboardViewModel {
     init() {
         loadFromDisk()
         loadBridgePostCache()
+        pruneReplyOnlyPostDays()
     }
     
     var activeHandle: String? {
@@ -167,7 +168,6 @@ final class XtraDashboardViewModel {
     var tileMonthView: Bool { tileRange != .week }
     
     /// Days the period tiles add up. Posting Streak and the Followers chart do not use this.
-    /// 90 days and 1 year are the main account only. Any other account stays on 30 days.
     var tilePeriodDays: Int { tileRange.rawValue }
     
     /// How far Media vs Text, Original vs Replies, and Top/Lowest Post may look.
@@ -207,14 +207,65 @@ final class XtraDashboardViewModel {
         return tilePosts(forKey: key).filter { $0.createdAt > cutoff }
     }
     
-    /// The range the open account's tiles use. The saved setting can be wider than this.
+    /// The range the open account's tiles use. The saved setting can be wider than this
+    /// when the selected account does not have enough history for it.
     var tileRange: XtraAnalyticsRange {
-        switch dashboardRange {
-        case .quarter, .year:
-            return isMainAccountActive ? dashboardRange : .month
-        default:
-            return dashboardRange
-        }
+        let available = selectedAccountAvailableRanges
+        if available.contains(dashboardRange) { return dashboardRange }
+        return available.last ?? .week
+    }
+    
+    /// Days of history the selected account actually has, from saved readings, an import, or Shared History.
+    var selectedAccountHistoryDays: Int {
+        guard let key = store.selectedHandle?.lowercased() else { return 0 }
+        return availableHistoryDays(forKey: key)
+    }
+    
+    /// Home screen Dashboard Range is off until it is turned on in Data settings.
+    var homeDashboardRangeEnabled: Bool { store.homeDashboardRangeEnabled ?? false }
+    
+    func setHomeDashboardRangeEnabled(_ enabled: Bool) {
+        store.homeDashboardRangeEnabled = enabled
+        saveToDisk()
+    }
+    
+    /// Show the home range control only when it is switched on and the selected account
+    /// has at least a month of data.
+    var showsDashboardRangeSlider: Bool {
+        homeDashboardRangeEnabled
+            && selectedAccountHistoryDays >= XtraAnalyticsRange.month.rawValue
+            && selectedAccountAvailableRanges.contains(.month)
+    }
+    
+    /// Stops the selected account can use on the home screen. 7 days is always included.
+    var selectedAccountAvailableRanges: [XtraAnalyticsRange] {
+        XtraAnalyticsRange.allCases.filter { homeRangeIsAvailable($0) }
+    }
+    
+    private func homeRangeIsAvailable(_ range: XtraAnalyticsRange) -> Bool {
+        if range == .week { return true }
+        guard sharedHistoryEnabled, accountHasData(for: range) else { return false }
+        if range == .month { return true }
+        guard let key = store.selectedHandle?.lowercased() else { return false }
+        let needed = range == .year ? 360 : range.rawValue
+        return importedAnalyticsDayCount(forKey: key) >= needed
+            || storedHistoryDayCount(forKey: key) >= needed
+            || availableHistoryDays(forKey: key) >= needed
+    }
+    
+    func availableHistoryDays(forKey key: String) -> Int {
+        max(
+            storedHistoryDayCount(forKey: key),
+            importedAnalyticsDayCount(forKey: key),
+            historySpanDays(forKey: key)
+        )
+    }
+    
+    private func accountHasData(for range: XtraAnalyticsRange) -> Bool {
+        if range == .week { return true }
+        guard let key = store.selectedHandle?.lowercased() else { return false }
+        let needed = range == .year ? 360 : range.rawValue
+        return availableHistoryDays(forKey: key) >= needed
     }
     
     var tilePeriodLabel: String {
@@ -501,8 +552,9 @@ final class XtraDashboardViewModel {
         return tilePosts(forKey: key).filter { $0.createdAt > cutoff }
     }
     
-    /// What the tiles add up. Week view uses only Xtra's own 7 days of posts. Month view adds the posts
-    /// kept from the bridge (see `bridgePosts`); where both have a post, Xtra's own numbers win.
+    /// What the tiles add up. Week view uses Xtra's 7-day post list, which the bridge can fill
+    /// when FxTwitter fails. Month view adds the posts kept from the bridge (see `bridgePosts`);
+    /// where both have a post, Xtra's own numbers win.
     private func tilePosts(forKey key: String) -> [RealPostMetric] {
         let local = store.recentPosts?[key] ?? []
         guard tileMonthView, let cached = bridgePosts[key], !cached.isEmpty else { return local }
@@ -1570,6 +1622,13 @@ final class XtraDashboardViewModel {
         }
     }
     
+    var postReviewsEnabled: Bool { store.postReviewsEnabled ?? true }
+    
+    func setPostReviewsEnabled(_ enabled: Bool) {
+        store.postReviewsEnabled = enabled
+        saveToDisk()
+    }
+    
     // MARK: - Import (merge)
     
     struct ImportSummary {
@@ -1984,8 +2043,9 @@ final class XtraDashboardViewModel {
     /// Returns nil when sharing is off, nothing is missing, it was asked very recently, or the
     /// bridge didn't answer. A call happens only when FxTwitter failed, a saved post still has a
     /// count FxTwitter left blank, or a range wider than 7 days has no bridge cache and no imported
-    /// days covering the older part of the window. Merging happens afterwards, once this refresh's
-    /// own posts have been saved.
+    /// days covering the older part of the window. A failed FxTwitter timeline skips the short
+    /// wait so the 7-day view can take the bridge's posts on this refresh. Merging happens
+    /// afterwards, once this refresh's own posts have been saved.
     private func fetchSharedAnalyticsData(
         for handle: String,
         force: Bool = false,
@@ -1997,13 +2057,21 @@ final class XtraDashboardViewModel {
         let defaults = UserDefaults.standard
         let attemptedKey = Self.sharedHistoryDefaultsPrefix + "analytics.attempted." + key
         
-        if !force,
+        if !force, !timelineFailed,
            let last = defaults.object(forKey: attemptedKey) as? Date,
            Date().timeIntervalSince(last) < 120 { return nil }
         defaults.set(Date(), forKey: attemptedKey)
         
         guard let url = bridgeURL(kind: "analytics", handle: handle) else { return nil }
         var data = await fetchBridgeData(url)
+        
+        // 7 Days normally reads the short week payload. If FxTwitter failed, that payload is
+        // also the fallback post list, so a miss gets one full read of whatever the bridge stored.
+        if !tileMonthView, timelineFailed, !Self.weekAnalyticsHasPosts(data),
+           let retained = bridgeURL(kind: "analytics", handle: handle, fullHistory: true),
+           let fresh = await fetchBridgeData(retained) {
+            data = fresh
+        }
         
         // Week view is fine with the 7-day payload. Wider ranges backfill only when the bridge
         // has less than 30 days stored for this account (the most it is ever asked for), then read
@@ -2046,13 +2114,13 @@ final class XtraDashboardViewModel {
     
     /// True when this refresh still needs the bridge's post list.
     /// Week view: FxTwitter failed, or a saved post has a count FxTwitter left blank and the bridge
-    /// has not been asked since that post was saved.
+    /// has not been asked since that post was saved. A failed timeline asks even when older posts
+    /// are still saved, so the bridge can fill the 7-day list.
     /// Wider ranges: the days FxTwitter does not fetch are not in the bridge cache, and an imported
     /// X analytics file does not already cover them. That includes the first time 30 Days is opened
     /// with nothing stored.
     private func analyticsHasGap(forKey key: String, timelineFailed: Bool) -> Bool {
-        let savedPosts = store.recentPosts?[key.lowercased()] ?? []
-        if timelineFailed, savedPosts.isEmpty { return true }
+        if timelineFailed { return true }
         if tileMonthView {
             if importCoversOlderWindow(forKey: key) { return false }
             return !bridgeAnalyticsCached(forKey: key)
@@ -2134,6 +2202,15 @@ final class XtraDashboardViewModel {
         return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
     
+    /// True when a bridge analytics payload has posts the 7-day view can adopt.
+    private static func weekAnalyticsHasPosts(_ data: Data?) -> Bool {
+        guard let root = bridgeJSON(data) else { return false }
+        for key in ["recentPosts", "recentReplies", "posts"] {
+            if let samples = root[key] as? [[String: Any]], !samples.isEmpty { return true }
+        }
+        return false
+    }
+    
     /// One step of `POST /analytics/<handle>/backfill`. The bridge keeps the cursor and walks
     /// further back on the next call.
     private func postAnalyticsBackfill(handle: String) async -> Data? {
@@ -2171,17 +2248,38 @@ final class XtraDashboardViewModel {
     /// `?all=true` answers with a `posts` list that includes text, media and whether each one is
     /// a reply. Those go into the bridge cache (not Xtra's own 7-day posts), so the month window has
     /// something to add up. They are not written into posting days; the streak keeps its own record.
-    private func mergePooledAnalytics(_ data: Data, forKey key: String) {
+    private func mergePooledAnalytics(_ data: Data, forKey key: String, adoptWeekPosts: Bool = false) {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
         
         var changed = false
         if let samples = root["posts"] as? [[String: Any]], !samples.isEmpty {
             changed = mergeBridgePosts(samples, forKey: key) || changed
         }
+        if adoptWeekPosts {
+            changed = adoptBridgeWeekPosts(from: root, forKey: key) || changed
+        }
         if let samples = root["recentPosts"] as? [[String: Any]], !samples.isEmpty {
             changed = fillAnalyticsGaps(samples, forKey: key) || changed
         }
         if changed { saveToDisk() }
+    }
+    
+    /// Puts the bridge's last 7 days into Xtra's own post list. Used when FxTwitter's timeline
+    /// failed, so the week tiles, post highlights, and streak still have posts to show.
+    private func adoptBridgeWeekPosts(from root: [String: Any], forKey key: String) -> Bool {
+        var samples: [[String: Any]] = []
+        if let recent = root["recentPosts"] as? [[String: Any]] { samples.append(contentsOf: recent) }
+        if let replies = root["recentReplies"] as? [[String: Any]] { samples.append(contentsOf: replies) }
+        if samples.isEmpty, let posts = root["posts"] as? [[String: Any]] { samples = posts }
+        
+        let cutoff = postRetentionCutoff
+        let incoming = Self.bridgePosts(from: samples).filter { $0.createdAt > cutoff }
+        guard !incoming.isEmpty else { return false }
+        
+        let before = store.recentPosts?[key] ?? []
+        mergeRecentPosts(incoming, forKey: key)
+        recordPostDays(incoming, forKey: key)
+        return (store.recentPosts?[key] ?? []) != before
     }
     
     /// Keeps the full posts from `?all=true` in the bridge cache for the month tiles.
@@ -2424,7 +2522,8 @@ final class XtraDashboardViewModel {
             force: forceSharedHistory,
             timelineFailed: timeline.failed
         ) {
-            mergePooledAnalytics(analyticsData, forKey: key)
+            mergePooledAnalytics(analyticsData, forKey: key, adoptWeekPosts: timeline.failed && !tileMonthView)
+            if timeline.failed { recordWeekSnapshot(forKey: key) }
             if store.selectedHandle?.lowercased() == key,
                !(store.recentPosts?[key] ?? []).isEmpty {
                 postFetchNote = nil
@@ -2461,13 +2560,20 @@ final class XtraDashboardViewModel {
         comparisonRefreshing.insert(key)
         defer { comparisonRefreshing.remove(key) }
         
-        async let posts = fetchRecentPostsLast7Days(for: clean)
+        async let timelineTask = loadTimeline(for: clean)
         if let profile = await fetchLiveProfile(for: clean) {
             store.profiles[key] = profile
             appendRealFollowerLog(forKey: key, count: profile.followers)
             saveToDisk()
         }
-        await refreshRecentPosts(for: clean, prefetched: await posts)
+        let timeline = await timelineTask
+        await refreshRecentPosts(for: clean, prefetched: timeline.posts, fetchFailed: timeline.failed)
+        if timeline.failed,
+           let analyticsData = await fetchSharedAnalyticsData(for: clean, force: true, timelineFailed: true) {
+            mergePooledAnalytics(analyticsData, forKey: key, adoptWeekPosts: !tileMonthView)
+            recordWeekSnapshot(forKey: key)
+            saveToDisk()
+        }
     }
     
     /// Compare's Monthly needs Shared History, not a 30 Days Dashboard Range.
@@ -2628,16 +2734,53 @@ final class XtraDashboardViewModel {
     }
     
     private func recordPostDays(_ posts: [RealPostMetric], forKey key: String) {
-        guard !posts.isEmpty else { return }
+        let originals = posts.filter { !$0.countsAsReply }
         let calendar = Calendar.current
         var days = Set(store.postDays?[key] ?? [])
-        for post in posts {
+        for post in originals {
             days.insert(calendar.startOfDay(for: post.createdAt))
         }
+        days = pruneReplyOnlyPostDays(days, forKey: key, calendar: calendar)
         let cutoff = calendar.date(byAdding: .day, value: -400, to: Date()) ?? .distantPast
         var all = store.postDays ?? [:]
         all[key] = days.filter { $0 >= cutoff }.sorted()
         store.postDays = all
+    }
+    
+    /// Drops streak days that only have replies in the posts Xtra still has stored.
+    private func pruneReplyOnlyPostDays() {
+        var changed = false
+        for handle in store.trackedHandles {
+            let key = handle.lowercased()
+            let before = Set(store.postDays?[key] ?? [])
+            let after = pruneReplyOnlyPostDays(before, forKey: key, calendar: .current)
+            if after != before {
+                var all = store.postDays ?? [:]
+                all[key] = after.sorted()
+                store.postDays = all
+                changed = true
+            }
+        }
+        if changed { saveToDisk() }
+    }
+    
+    private func pruneReplyOnlyPostDays(_ days: Set<Date>, forKey key: String, calendar: Calendar) -> Set<Date> {
+        let posts = (store.recentPosts?[key] ?? []) + (bridgePosts[key] ?? [])
+        var kept = days
+        let grouped = Dictionary(grouping: posts) { calendar.startOfDay(for: $0.createdAt) }
+        for (day, dayPosts) in grouped where dayPosts.allSatisfy(\.countsAsReply) {
+            kept.remove(day)
+        }
+        let originalDays = Set(posts.filter { !$0.countsAsReply }.map { calendar.startOfDay(for: $0.createdAt) })
+        for row in store.dailyAnalytics?[key] ?? [] {
+            let day = calendar.startOfDay(for: row.day)
+            if (row.postsCreated ?? 0) > 0 {
+                kept.insert(day)
+            } else if !originalDays.contains(day) {
+                kept.remove(day)
+            }
+        }
+        return kept
     }
     
     private func appendRealFollowerLog(forKey key: String, count: Int) {
@@ -2677,13 +2820,14 @@ final class XtraDashboardViewModel {
     }
     
     /// The timeline used by a refresh: the last 7 days.
-    /// The 7-day view keeps the first successful page.
+    /// The 7-day view keeps the first successful page. `failed` is true only when every
+    /// request missed, so a quiet week is not treated as an outage.
     private func loadTimeline(for handle: String) async -> (posts: [RealPostMetric], failed: Bool) {
         // Always the last 7 days. Month view gets its older posts from the bridge instead.
-        return (await fetchRecentPostsLast7Days(for: handle), false)
+        return await fetchRecentPostsLast7Days(for: handle)
     }
     
-    private func fetchRecentPostsLast7Days(for handle: String) async -> [RealPostMetric] {
+    private func fetchRecentPostsLast7Days(for handle: String) async -> (posts: [RealPostMetric], failed: Bool) {
         let encoded = handle.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? handle
         let cutoff = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date().addingTimeInterval(-7 * 86_400)
         // Each request starts after its delay (seconds). The largest page goes out first, and
@@ -2715,17 +2859,19 @@ final class XtraDashboardViewModel {
                     return await self.performGET(url: request.url)
                 }
             }
+            var sawValidPage = false
             for await data in group {
                 guard let data else { continue }
-                let posts = FxFlexibleParser.parseRecentPosts(
+                guard let page = FxFlexibleParser.parseTimelinePage(
                     from: data, targetHandle: handle, since: cutoff
-                )
-                if !posts.isEmpty {
+                ) else { continue }
+                sawValidPage = true
+                if !page.posts.isEmpty {
                     group.cancelAll()
-                    return posts
+                    return (page.posts, false)
                 }
             }
-            return []
+            return ([], !sawValidPage)
         }
     }
     
