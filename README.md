@@ -1,53 +1,49 @@
-<div align="center">
-  <img src="Xtra/Icons/Xtra-icon.png" width="128" alt="Xtra app icon" />
-  <h1>Xtra</h1>
-  <p><strong>Stats Tracker for X</strong></p>
-  <p>More than a follower count. Keep the numbers close.</p>
-  <p>
-    <img src="https://img.shields.io/badge/iOS-26%2B-555555?style=flat-square&logo=apple" alt="iOS 26+" />
-    <img src="https://img.shields.io/badge/Swift-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift" />
-    <img src="https://img.shields.io/badge/Xcode-27.2%2B-147EFB?style=flat-square&logo=xcode&logoColor=white" alt="Xcode 27.2+" />
-  </p>
-  <p><a href="#features">Features</a> · <a href="#editions">Editions</a> · <a href="#getting-started">Getting started</a> · <a href="#contributing">Contributing</a></p>
-</div>
+<p align="center">
+  <a href="https://dalgleishgx.com/xtra/"><img src="Xtra/Icons/Xtra-icon.png" width="104" alt="Xtra app icon"></a>
+</p>
 
----
+<h1 align="center">Xtra</h1>
 
-## About Xtra
+<p align="center">Stats Tracker for X</p>
 
-Xtra is a stats tracker for X, designed to make keeping up with your accounts feel at home on your Apple devices. Follow your growth, explore your activity and keep your follower count just a glance away.
+<p align="center"><a href="https://apps.apple.com/app/id6834485584">App Store</a> &nbsp;·&nbsp; <a href="https://dalgleishgx.com/xtra/">Website</a> &nbsp;·&nbsp; <a href="https://dalgleishgx.com/xtra/support/">Support</a> &nbsp;·&nbsp; <a href="https://dalgleishgx.com/xtra/privacy/">Privacy</a></p>
 
-This repository contains the public edition of Xtra. It is designed to build independently of the private App Store components, with no purchase setup or additional dependencies to install.
+Add a public X handle to start tracking followers. Set a goal, check which posts drew replies, and compare growth across accounts. You can do all three without signing in to X.
 
-## Features
+<p align="center">
+  <img src="docs/readme/xtra-dashboard.png" width="31%" alt="Weekly follower history and progress toward a goal">
+  <img src="docs/readme/xtra-statistics.png" width="31%" alt="Engagement by likes, replies, quotes, reposts and saves">
+  <img src="docs/readme/xtra-compare.png" width="31%" alt="Two accounts compared by followers, growth and engagement">
+</p>
 
-- **Track your growth** — Keep up with follower counts and account activity.
-- **Multiple accounts** — Track up to three accounts in the public edition.
-- **Home Screen widget** — Keep your follower count visible without opening the app.
-- **Lock Screen widget** — See your follower count in a compact inline widget.
-- **Make it yours** — Customize your theme and widget appearance.
-- **Sync and history** — Optional iCloud key-value sync and Shared History, subject to configuration and service availability.
+## Reading your stats
+
+- **Followers** — Switch between 7, 30, and 90 days. Xtra records counts in the background, and you can pull down to refresh.
+- **Engagement** — See how much of the last week’s activity came from replies, reposts, quotes, likes, and saves.
+- **Compare accounts** — One account might gain the most followers while another grows faster by percentage. See both numbers side by side.
+- **Post reviews** — Compare a post with similar ones. For an optional AI review, sign in with ChatGPT or supply your own OpenAI API key.
 
 ## Editions
 
-The public edition and App Store edition share the same core project. Proprietary Pro components are not distributed in this repository.
+This repository builds **Xtra Open**. It includes theme controls and the default app icon, and tracks up to three accounts. The widget extension and Pro features are separate from this build.
 
-| Feature | Public edition | App Store edition |
-| :--- | :---: | :---: |
-| Core stats tracking | ✓ | ✓ |
-| Theme and widget appearance | ✓ | ✓ |
-| Follower count Home Screen widget | ✓ | ✓ |
-| Inline Lock Screen widget | ✓ | ✓ |
-| Default app icon | ✓ | ✓ |
-| Follower graph widget | — | Pro |
-| Posting streak widget | — | Pro |
-| Engagement mix widget | — | Pro |
-| Alternate app icons | — | Pro |
-| StoreKit purchases | — | ✓ |
+| Feature | Xtra Open | Xtra Free | Xtra Pro |
+| --- | :---: | :---: | :---: |
+| Follower history, dashboard and comparisons | ✓ | ✓ | ✓ |
+| Tracked accounts | 3 | 3 | More than 3 |
+| Home Screen and Lock Screen follower counts | — | ✓ | ✓ |
+| Follower graph, streak and engagement widgets | — | — | ✓ |
+| Alternate app icons | — | — | ✓ |
 
-The public build contains no purchase prompts or alternate icon picker. No Pro files are needed to compile it.
+Free and Pro are distributed through the App Store. Pro is a one-time purchase.
 
-## Getting started
+## Data and privacy
+
+**Shared History** can fill in days before you started tracking an account. It sends tracked usernames to a shared service. **iCloud Sync** keeps your account list in sync across devices. You can turn either feature off in Settings.
+
+OpenAI credentials are stored in Keychain. Optional reviews can use your ChatGPT allowance or incur API charges. [See what gets shared](https://dalgleishgx.com/xtra/privacy/).
+
+## Build from source
 
 ### Requirements
 
@@ -74,57 +70,28 @@ xcodebuild -project Xtra.xcodeproj -scheme Xtra -configuration Debug \
 
 ### Run on your own device
 
-Use your own development team, unique app and nested extension bundle IDs, and a matching App Group in both entitlements and the shared defaults code. Provision iCloud key-value storage if you want sync. Keep personal signing changes local.
-
-## Privacy and services
-
-Post reviews can use an OpenAI API key or a ChatGPT subscription sign-in. Those credentials stay in Keychain. Shared History contacts a live service with usernames. Review these settings before enabling optional services in your own build.
+Select your development team and a unique bundle identifier in Xcode. Configure iCloud key-value storage if you want to test sync. Keep signing changes local.
 
 ## Contributing
 
-If you are exploring the code or preparing a change, start with a clean public checkout. Keep changes focused on the shared functionality, avoid committing personal signing settings or credentials, and test the public build before proposing changes.
+Build the **Xtra** scheme from a clean checkout. For dashboard changes, test an empty account list, a newly added account, and the three-account limit. Include the iOS version and steps to reproduce any bug. Keep credentials, private artwork, widget sources, and purchase code out of pull requests.
+
+The public build uses [Shared/ProStub.swift](Shared/ProStub.swift) for its account limit and Settings defaults. See [LICENSE](LICENSE) for the code in this repository.
+
+Xtra is an independent app by [Jason Dalgleish](https://github.com/DalgleishGX) and is unaffiliated with X Corp.
 
 ## Developer reference
 
 <details>
-<summary>Edition architecture and fallback implementation</summary>
+<summary>Edition architecture and release builds</summary>
 
-Xcode synchronizes the app folder, the widget folder and a Shared folder
-compiled by both targets. The extension defines `WIDGET_EXTENSION`.
-`Shared/ProStub.swift` always declares the concrete XtraPro type. Its protocol
-extension supplies defaults. When `Shared/Pro.swift` exists, its concrete
-members take precedence at compile time. Always call through XtraPro directly.
-Generic calls through EditionDefaults would bind to the defaults.
+The public project builds only the Xtra app. It doesn’t start StoreKit or read a purchase flag. Call members directly on `XtraPro` so the private implementation can override the protocol defaults. Generic calls through `EditionDefaults` bind to the defaults.
 
-The public build never reads a purchase flag or starts StoreKit. It keeps the
-three-account limit, theme and widget appearance controls, the default icon,
-and the Home Screen and inline Lock Screen follower widgets. Purchase and
-icon sections resolve to empty views. The widget bundle is selected as a whole.
+Keep a separate backup of the complete App Store project, including its widget target, extension schemes, entitlements, signing settings and matching App Group. Restoring ignored Swift files alone won’t recreate the extension. Git cannot recover untracked files after `git clean -x`.
 
-</details>
+Keep private implementations in `Shared/Pro.swift` and the appropriate target’s `Private/` folder. Back up the full `XtraWidget/` directory, `Xtra/AppIcons.swift`, `Xtra/AppIcons.json` and alternate icon packages and previews under `Xtra/Icons/`. Keep secrets outside synchronized resource folders because Xcode can bundle ignored files.
 
-<details>
-<summary>Maintaining the private App Store build</summary>
-
-Keep the ignored files in this checkout and back them up privately. Git cannot
-restore them. Avoid `git clean -x`. A public clone alone cannot produce the
-App Store edition. The private set includes Shared/Pro.swift, Shared/Private,
-Xtra/AppIcons.swift, Xtra/AppIcons.json, alternate packages and previews in
-Xtra/Icons, and the graph, streak and engagement mix widget sources in XtraWidget.
-Restore them together on a new development machine.
-
-Use the same Xtra scheme and Product → Archive with normal signing. Xtra is
-the primary icon. Include All App Icon Assets lets Xcode compile the available
-icons without a required list of private names. Before distribution inspect the
-archive's alternate icon entries, verify all five widgets and test purchase,
-restore, refund, icon switching and existing accounts on a signed installation.
-A successful build alone cannot distinguish a public checkout from a release.
-
-Put new private code and resources in Xtra/Private, XtraWidget/Private or
-Shared/Private according to target membership. Add shared fallback interfaces
-to ProStub.swift and concrete hooks to Pro.swift. Keep alternate icons and
-previews in Xtra/Icons. Keep secrets outside synchronized resource folders.
-Git ignores do not prevent Xcode from bundling a resource.
+In the private project, archive the Xtra scheme with normal signing. Verify the primary Xtra icon, Include All App Icon Assets setting and alternate icon entries in the archive. Test all five widgets, purchases, restores, refunds, icon switching and existing accounts on a signed installation.
 
 </details>
 
@@ -143,14 +110,7 @@ Git ignores do not prevent Xcode from bundling a resource.
    material appears, stop, rotate exposed credentials and review remediation
    before publishing. Do not force-add ignored files.
 4. Test a clean checkout of the intended revision before the first publication.
-   Confirm two widgets, no purchase or icon picker UI, and a three-account
+   Confirm the app has no widget extension, purchase UI or icon picker and enforces a three-account
    limit. Publish only reviewed commits, never a ZIP of the working directory.
 
 </details>
-
----
-
-<div align="center">
-  <strong>Xtra</strong><br />
-  <sub>Keep the numbers close.</sub>
-</div>

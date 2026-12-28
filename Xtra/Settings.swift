@@ -269,7 +269,7 @@ struct AccountDetailView: View {
                         Label("Set as Main Account", systemImage: "star.fill")
                     }
                 } footer: {
-                    Text("The Main Account gets Insights and a Follower Goal, and it's the account shown in the widget.")
+                    Text("The Main Account gets Insights and a Follower Goal.")
                 }
             }
             
@@ -649,198 +649,6 @@ struct SettingsRowLabel: View {
     }
 }
 
-// MARK: - Widget Look Preview
-
-/// Draws the widget the way the real one looks (same words, weights, sizes and footer), at the
-/// size of a small widget. The picker scales it down.
-struct WidgetLookPreview: View {
-    static let designSize: CGFloat = 158
-    
-    let dark: Bool
-    let handle: String
-    let followers: Int
-    
-    private var writtenCount: AttributedString {
-        let bold = Font.system(size: 26, weight: .heavy)
-        let light = Font.system(size: 26, weight: .light)
-        
-        var result = AttributedString()
-        for token in NumberWords.tokens(for: followers) {
-            var piece = AttributedString(token.text + " ")
-            piece.font = token.isNumber ? bold : light
-            result += piece
-        }
-        
-        var label = AttributedString(followers == 1 ? "Follower" : "Followers")
-        label.font = light
-        label.foregroundColor = Color.primary.opacity(0.55)
-        result += label
-        return result
-    }
-    
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            dark ? Color.black : Color.white
-            
-            VStack(alignment: .leading, spacing: 0) {
-                Text(writtenCount)
-                    .lineSpacing(-2)
-                    .minimumScaleFactor(0.4)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                
-                HStack(spacing: 6) {
-                    XtraPreviewLogoShape()
-                        .fill(style: FillStyle(eoFill: true))
-                        .frame(width: 12, height: 12)
-                    Text("@\(handle)")
-                        .font(.system(size: 12, weight: .semibold))
-                        .lineLimit(1)
-                }
-                .foregroundStyle(.primary.opacity(0.85))
-            }
-            .padding(16)
-        }
-        .frame(width: Self.designSize, height: Self.designSize)
-        .environment(\.colorScheme, dark ? .dark : .light)
-    }
-}
-
-/// Same X logo the widget draws, copied here because the widget file isn't in the app target.
-struct XtraPreviewLogoShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let s = min(rect.width, rect.height) / 24
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: rect.minX + x * s, y: rect.minY + y * s)
-        }
-        var path = Path()
-        path.move(to: p(18.901, 1.153))
-        path.addLine(to: p(22.581, 1.153))
-        path.addLine(to: p(14.541, 10.343))
-        path.addLine(to: p(24, 22.846))
-        path.addLine(to: p(16.594, 22.846))
-        path.addLine(to: p(10.794, 15.262))
-        path.addLine(to: p(4.156, 22.846))
-        path.addLine(to: p(0.474, 22.846))
-        path.addLine(to: p(9.074, 13.016))
-        path.addLine(to: p(0, 1.154))
-        path.addLine(to: p(7.594, 1.154))
-        path.addLine(to: p(12.837, 8.086))
-        path.closeSubpath()
-        path.move(to: p(17.61, 20.644))
-        path.addLine(to: p(19.649, 20.644))
-        path.addLine(to: p(6.486, 3.24))
-        path.addLine(to: p(4.298, 3.24))
-        path.closeSubpath()
-        return path
-    }
-}
-
-// MARK: - Widget Background Picker
-
-/// Picker for the widget background. Each option is a tiny preview of the widget.
-/// "Clear" is hidden because iOS ignores it for this widget; its code stays in the widget
-/// target, and anyone who had it selected is moved back to Auto.
-/// Options are matched by raw value so this compiles whatever the cases are named:
-/// anything that isn't "light", "dark" or "clear" is treated as the automatic (split) option.
-struct WidgetBackgroundPicker: View {
-    @Binding var selection: XtraWidgetBackground
-    
-    private enum Look { case light, dark, clear, auto }
-    
-    private func look(of option: XtraWidgetBackground) -> Look {
-        switch option.rawValue.lowercased() {
-        case "light": .light
-        case "dark": .dark
-        case "clear": .clear
-        default: .auto
-        }
-    }
-    
-    private var options: [XtraWidgetBackground] {
-        XtraWidgetBackground.allCases.filter { look(of: $0) != .clear }
-    }
-    
-    /// Real data from the shared snapshot, so the preview shows what the widget will show.
-    private var sample: (handle: String, followers: Int) {
-        let snap = XtraSharedSnapshot.load()
-        return (snap?.handle ?? "username", snap?.followers ?? 1981)
-    }
-    
-    /// The widget at the size of a small widget on iPhone, scaled down to fit the card.
-    private func miniWidget(dark: Bool) -> some View {
-        let sample = sample
-        return GeometryReader { geo in
-            let scale = geo.size.width / WidgetLookPreview.designSize
-            WidgetLookPreview(dark: dark, handle: sample.handle, followers: sample.followers)
-                .scaleEffect(scale, anchor: .topLeading)
-                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
-        }
-        .aspectRatio(1, contentMode: .fit)
-    }
-    
-    @ViewBuilder
-    private func preview(for option: XtraWidgetBackground) -> some View {
-        switch look(of: option) {
-        case .light:
-            miniWidget(dark: false)
-        case .dark:
-            miniWidget(dark: true)
-        case .clear, .auto:
-            // Auto: light on the left half, dark on the right half.
-            ZStack {
-                miniWidget(dark: false)
-                miniWidget(dark: true)
-                    .mask {
-                        GeometryReader { geo in
-                            Rectangle()
-                                .frame(width: geo.size.width / 2, height: geo.size.height)
-                                .offset(x: geo.size.width / 2)
-                        }
-                    }
-            }
-        }
-    }
-    
-    var body: some View {
-        HStack(spacing: 12) {
-            ForEach(options) { option in
-                let isSelected = option == selection
-                Button {
-                    withAnimation(.snappy(duration: 0.2)) { selection = option }
-                } label: {
-                    VStack(spacing: 8) {
-                        preview(for: option)
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .strokeBorder(
-                                        isSelected ? Color.accentColor : Color(.separator),
-                                        lineWidth: isSelected ? 3 : 0.5
-                                    )
-                            }
-                        
-                        Text(option.title)
-                            .font(.footnote.weight(isSelected ? .semibold : .regular))
-                            .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .onAppear {
-            if look(of: selection) == .clear,
-               let auto = options.first(where: { look(of: $0) == .auto }) {
-                selection = auto
-            }
-        }
-    }
-}
-
 // MARK: - Theme & App Icons
 
 /// The app's light/dark preference. `system` follows the iPhone's setting.
@@ -1058,15 +866,6 @@ struct AIFeaturesSettingsView: View {
 
 struct AppearanceSettingsView: View {
     var viewModel: XtraDashboardViewModel
-    @State private var widgetStyle = XtraWidgetStyle.load()
-    
-    private func updateWidgetStyle(_ change: (inout XtraWidgetStyle) -> Void) {
-        change(&widgetStyle)
-        XtraWidgetStyle.save(widgetStyle)
-        WidgetCenter.shared.reloadAllTimelines()
-    }
-    
-    
     var body: some View {
         List {
             Section {
@@ -1088,17 +887,6 @@ struct AppearanceSettingsView: View {
             
             XtraPro.icons
             
-            Section {
-                WidgetBackgroundPicker(selection: Binding(
-                    get: { widgetStyle.background },
-                    set: { newValue in updateWidgetStyle { $0.background = newValue } }
-                ))
-                .listRowInsets(EdgeInsets())
-            } header: {
-                Text("Widget")
-            } footer: {
-                Text("Auto follows your iPhone's appearance. Light and Dark override it for the widget. If your Home Screen is set to Clear or Tinted in iOS, iOS styles the widget itself and this doesn't apply.")
-            }
         }
         .navigationTitle("Appearance")
         .navigationBarTitleDisplayMode(.inline)
@@ -1713,7 +1501,7 @@ struct AboutSheet: View {
                 }
                 
                 Section("Support") {
-                    Link(destination: URL(string: "https://xtra.jcdalgleish.com/privacy")!) {
+                    Link(destination: URL(string: "https://dalgleishgx.com/xtra/privacy")!) {
                         HStack {
                             Text("Privacy Policy")
                             Spacer()

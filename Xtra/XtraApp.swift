@@ -390,7 +390,6 @@ struct ContentView: View {
         }
         .task {
             XtraCloudSync.shared.start()
-            viewModel.mergeWidgetLogs()
             if viewModel.activeHandle != nil {
                 await viewModel.refreshActiveAccount()
             }
@@ -405,7 +404,6 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 XtraCloudSync.shared.syncNow()
-                viewModel.mergeWidgetLogs()
                 Task { await viewModel.syncStreakReminders(fetchMain: false) }
             } else if phase == .background {
                 Task { await viewModel.syncStreakReminders(fetchMain: false) }
@@ -618,7 +616,6 @@ struct ContentView: View {
             .task {
                 // Pull from iCloud first so a fresh install with synced accounts skips onboarding.
                 XtraCloudSync.shared.start()
-                viewModel.mergeWidgetLogs()
                 if viewModel.activeHandle != nil {
                     await viewModel.refreshActiveAccount()
                 }
@@ -634,7 +631,6 @@ struct ContentView: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     XtraCloudSync.shared.syncNow()
-                    viewModel.mergeWidgetLogs()
                     Task { await viewModel.syncStreakReminders(fetchMain: false) }
                 } else if phase == .background {
                     // Re-plan with the latest data and queue the next background refresh.

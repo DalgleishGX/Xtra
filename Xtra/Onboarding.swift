@@ -191,7 +191,7 @@ struct XtraOnboardingFlowView: View {
                     symbol: "square.grid.2x2.fill",
                     tint: Color.green,
                     title: "Make It Yours",
-                    detail: "Choose your tiles, rearrange and resize them, and add widgets to your Home Screen."
+                    detail: "Choose your tiles, then rearrange and resize them to fit your dashboard."
                 )
             }
         }

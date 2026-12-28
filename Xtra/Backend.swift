@@ -1139,49 +1139,8 @@ final class XtraDashboardViewModel {
             UserDefaults.standard.set(encoded, forKey: storageKey)
         }
         XtraCloudSync.shared.push(store)
-        // The widget always follows the Main Account, whichever account is selected in the app.
-        if let handle = mainHandle,
-           let profile = store.profiles[handle.lowercased()] {
-            XtraSharedSnapshot.publish(
-                handle: profile.handle,
-                displayName: profile.displayName,
-                followers: profile.followers
-            )
-            
-            XtraPro.publishWidgets(store: store, handle: handle)
-        }
     }
-    
-    /// Pulls follower counts the widget logged while the app was closed into the real history.
-    func mergeWidgetLogs() {
-        let entries = XtraWidgetLog.all()
-        guard !entries.isEmpty else { return }
 
-        let calendar = Calendar.current
-        var changed = false
-
-        for entry in entries {
-            let key = entry.handle.lowercased()
-            guard store.trackedHandles.contains(where: { $0.lowercased() == key }) else { continue }
-
-            var logs = store.followerLogs[key] ?? []
-
-            if let idx = logs.firstIndex(where: { calendar.isDate($0.timestamp, inSameDayAs: entry.timestamp) }) {
-                // Same day already logged: keep whichever is newer.
-                guard entry.timestamp > logs[idx].timestamp else { continue }
-                logs[idx] = FollowerLogEntry(id: logs[idx].id, timestamp: entry.timestamp, followers: entry.followers)
-            } else {
-                logs.append(FollowerLogEntry(timestamp: entry.timestamp, followers: entry.followers))
-                logs.sort { $0.timestamp < $1.timestamp }
-            }
-
-            store.followerLogs[key] = logs
-            changed = true
-        }
-
-        if changed { saveToDisk() }
-    }
-    
     // MARK: - Onboarding & Account Management
     
     func lookupPreviewProfile(for rawHandle: String) async -> XtraProfile? {

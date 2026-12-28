@@ -11,8 +11,7 @@
     ],
   },
   "files": [
-    { "path": "XtraWidgetExtension.entitlements" },
-    { "kind": "folder", "path": "Shared", "target-membership": [ "Xtra", "XtraWidgetExtension" ] },
+    { "kind": "folder", "path": "Shared", "target-membership": [ "Xtra" ] },
     {
       "kind": "folder",
       "path": "Xtra",
@@ -28,37 +27,10 @@
         },
       ],
     }, {
-      "kind": "folder",
-      "path": "XtraWidget",
-      "target-membership": [
-        "XtraWidgetExtension",
-      ],
-      "membership-exceptions": [
-        {
-          "target": "Xtra",
-          "inclusions": [
-            "Shared.swift",
-          ],
-        }, {
-          "target": "XtraWidgetExtension",
-          "exclusions": [
-            "Info.plist",
-          ],
-        },
-      ],
-    }, {
-      "kind": "group",
-      "name": "Frameworks",
-      "children": [
-        { "path": "<SDK>/System/Library/Frameworks/WidgetKit.framework", "target-membership": [ "XtraWidgetExtension/frameworks" ] },
-        { "path": "<SDK>/System/Library/Frameworks/SwiftUI.framework", "target-membership": [ "XtraWidgetExtension/frameworks" ] },
-      ],
-    }, {
       "kind": "group",
       "name": "Products",
       "children": [
         { "path": "<PRODUCTS>/Xtra.app", "id": "9D9E1102309C1D2300AB4904", "type": "wrapper.application", "index": false },
-        { "path": "<PRODUCTS>/XtraWidgetExtension.appex", "id": "9D9E1151309D249100AB4904", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Xtra/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
       ],
     },
   ],
@@ -69,17 +41,11 @@
       "product": "Products/Xtra.app",
       "product-type": "application",
       "dependencies": [
-        "XtraWidgetExtension",
       ],
       "build-phases": [
         "compile-sources",
         "frameworks",
         "resources",
-        {
-          "kind": "copy",
-          "name": "Embed Foundation Extensions",
-          "bundle-base-path": "plugins-directory",
-        },
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "Xtra",
@@ -113,52 +79,6 @@
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
         "SWIFT_EMIT_LOC_STRINGS": "YES",
-        "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
-        "SWIFT_VERSION": "5.0",
-        "TARGETED_DEVICE_FAMILY": "1,2",
-      },
-    }, {
-      "name": "XtraWidgetExtension",
-      "id": "9D9E1150309D249100AB4904",
-      "product": "Products/XtraWidgetExtension.appex",
-      "product-type": "app-extension",
-      "last-swift-migration": "27.2",
-      "build-phases": [
-        "compile-sources",
-        "frameworks",
-        "resources",
-      ],
-      "build-settings": {
-        "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
-        "ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME": "WidgetBackground",
-        "CLANG_ENABLE_MODULES": "YES",
-        "CODE_SIGN_ENTITLEMENTS": "XtraWidgetExtension.entitlements",
-        "CODE_SIGN_STYLE": "Automatic",
-        "CURRENT_PROJECT_VERSION": "123",
-        "DEVELOPMENT_TEAM": "W83H8BZ9K6",
-        "GENERATE_INFOPLIST_FILE": "YES",
-        "INFOPLIST_FILE": "XtraWidget/Info.plist",
-        "INFOPLIST_KEY_CFBundleDisplayName": "XtraWidget",
-        "INFOPLIST_KEY_NSHumanReadableCopyright": "",
-        "IPHONEOS_DEPLOYMENT_TARGET": "26.0",
-        "LD_RUNPATH_SEARCH_PATHS": [
-          "$(inherited)",
-          "@executable_path/Frameworks",
-          "@executable_path/../../Frameworks",
-        ],
-        "MARKETING_VERSION": "1.1",
-        "PRODUCT_BUNDLE_IDENTIFIER": "jcdalgleish.Xtra.XtraWidget",
-        "PRODUCT_NAME": "$(TARGET_NAME)",
-        "REGISTER_APP_GROUPS": "YES",
-        "SKIP_INSTALL": "YES",
-        "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
-        "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
-        "SUPPORTS_MACCATALYST": "NO",
-        "SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug][arch=*]": "WIDGET_EXTENSION",
-        "SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Release]": "WIDGET_EXTENSION",
-        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
-        "SWIFT_EMIT_LOC_STRINGS": "YES",
-        "SWIFT_OPTIMIZATION_LEVEL[config=Debug]": "-Onone",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
         "SWIFT_VERSION": "5.0",
         "TARGETED_DEVICE_FAMILY": "1,2",

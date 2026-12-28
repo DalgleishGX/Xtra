@@ -1,5 +1,4 @@
 import SwiftUI
-import WidgetKit
 
 // Always call through the concrete type. Swift prefers members declared
 // directly on XtraPro in Pro.swift over these protocol extension defaults.
@@ -12,18 +11,9 @@ extension EditionDefaults {
     static var isEnabled: Bool { false }
 }
 
-#if WIDGET_EXTENSION
-extension EditionDefaults {
-    @WidgetBundleBuilder static var widgets: some Widget {
-        XtraFollowersWidget()
-        XtraInlineWidget()
-    }
-}
-#else
 extension EditionDefaults {
     static func start() {}
     static func isTestFlight() async -> Bool { false }
-    static func publishWidgets(store: XtraPersistentStore, handle: String) {}
     static var settings: some View { EmptyView() }
     static var icons: some View { EmptyView() }
     static var currentIcon: UIImage? { UIImage(named: "Xtra-icon") }
@@ -40,4 +30,3 @@ extension View {
         }
     }
 }
-#endif

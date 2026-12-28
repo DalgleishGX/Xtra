@@ -33,3 +33,8 @@ Xtra-*-icon*.png
 Secrets.*
 Credentials.*
 GoogleService-Info.plist
+
+# App Store widget extension
+/XtraWidget/
+/XtraWidgetExtension.entitlements
+/Xtra.xcodeproj/xcshareddata/xcschemes/XtraWidget*.xcscheme
